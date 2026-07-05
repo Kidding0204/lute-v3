@@ -10,6 +10,7 @@ class LookupButton {
   static TERM_FORM_CONTAINER = null;
   static TERM_DICTS = null;
   static LANG_ID = null;
+  static CURRENT_CONTEXT = {};
 
 
   /** All LookupButtons created. */
@@ -144,6 +145,98 @@ class ImageLookupButton extends GeneralLookupButton {
     };  // end handler
 
     super("dict-image-btn", null, "Lookup images", "dict-image-btn", handler);
+  }
+}
+
+
+class LlmLookupButton extends GeneralLookupButton {
+  constructor() {
+    let _reader_typography = function() {
+      const textItem = document.querySelector("span.textitem");
+      const fallback = window.getComputedStyle(document.body);
+      const fontSource = textItem ?? document.querySelector("#thetext") ?? document.body;
+      const fontStyle = window.getComputedStyle(fontSource);
+      const storedLineHeight = localStorage.getItem("paraLineHeight");
+      const lineHeight = storedLineHeight || "1.45";
+      return {
+        fontSize: fontStyle.fontSize || fallback.fontSize || "16px",
+        fontFamily: fontStyle.fontFamily || fallback.fontFamily || "Arial, sans-serif",
+        lineHeight: lineHeight,
+      };
+    };
+
+    let _write_frame = function(iframe, title, body, is_error = false) {
+      const doc = iframe.contentDocument || iframe.contentWindow.document;
+      const typography = _reader_typography();
+      doc.open();
+      doc.write(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+      font-family: ${typography.fontFamily};
+      font-size: ${typography.fontSize};
+      line-height: ${typography.lineHeight};
+      margin: 12px;
+      color: #222;
+    }
+    h1 { font-size: 1em; margin: 0 0 0.75rem 0; }
+    pre { white-space: pre-wrap; word-break: break-word; font: inherit; }
+    .error { color: #9f1d1d; }
+  </style>
+</head>
+<body class="${is_error ? 'error' : ''}">
+  <h1></h1>
+  <pre id="llm-result"></pre>
+</body>
+</html>`);
+      doc.close();
+      doc.querySelector("h1").textContent = title;
+      doc.querySelector("#llm-result").textContent = body;
+    };
+
+    let handler = function(iframe) {
+      if (!LUTE_USER_SETTINGS.llm_lookup_enabled) {
+        _write_frame(iframe, "LLM lookup", "LLM lookup is disabled.", true);
+        return;
+      }
+
+      const textInput = LookupButton.TERM_FORM_CONTAINER?.querySelector("#text");
+      const term = (textInput?.value ?? "").replaceAll("\u200b", "").trim();
+      if (term == "") {
+        _write_frame(iframe, "LLM lookup", "No term is available for lookup.", true);
+        return;
+      }
+
+      _write_frame(iframe, "LLM lookup", "Loading...");
+      const context = LookupButton.CURRENT_CONTEXT ?? {};
+      fetch("/read/llm_lookup", {
+        method: "POST",
+        cache: "no-cache",
+        credentials: "same-origin",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          term: term,
+          lang_id: LookupButton.LANG_ID,
+          sentence: context.sentence ?? "",
+          paragraph: context.paragraph ?? "",
+        })
+      })
+      .then(resp => resp.json().then(data => ({ok: resp.ok, data: data})))
+      .then(({ok, data}) => {
+        if (!ok || data.success !== true) {
+          _write_frame(iframe, "LLM lookup failed", data.error ?? "Unknown error", true);
+          return;
+        }
+        _write_frame(iframe, "LLM lookup", data.result);
+      })
+      .catch(error => {
+        _write_frame(iframe, "LLM lookup failed", error.toString(), true);
+      });
+    };
+
+    super("dict-llm-btn", "AI", "Contextual LLM lookup", "dict-llm-btn", handler);
   }
 }
 
@@ -314,8 +407,7 @@ function createLookupButtons(tab_count = 5) {
   }
   destroy_existing_dictTab_controls();
   LookupButton.all = [];
-
-  if (LookupButton.TERM_DICTS.length <= 0) return;
+  LookupButton.TERM_DICTS = LookupButton.TERM_DICTS ?? [];
 
   // const dev_hack_add_dicts = Array.from({ length: 5 }, (_, i) => `a${i}`);
   // LookupButton.TERM_DICTS.push(...dev_hack_add_dicts);
@@ -339,7 +431,8 @@ function createLookupButtons(tab_count = 5) {
     container.appendChild(dropdown_div);
     grid_col_count += 1;
   }
-  container.style.gridTemplateColumns = `repeat(${grid_col_count}, minmax(2rem, 8rem))`;
+  if (grid_col_count > 0)
+    container.style.gridTemplateColumns = `repeat(${grid_col_count}, minmax(2rem, 8rem))`;
 
   const first_button = LookupButton.all[0];
   if (first_button) {
@@ -347,8 +440,17 @@ function createLookupButtons(tab_count = 5) {
     first_button.do_lookup();
   }
 
-  for (let b of [new SentenceLookupButton(), new ImageLookupButton()])
+  let llm_button = null;
+  const static_buttons = [new SentenceLookupButton(), new ImageLookupButton()];
+  if (LUTE_USER_SETTINGS.llm_lookup_enabled)
+    llm_button = new LlmLookupButton();
+  if (llm_button)
+    static_buttons.push(llm_button);
+  for (let b of static_buttons)
     document.getElementById("dicttabsstatic").appendChild(b.btn);
+
+  if (!first_button && llm_button)
+    llm_button.activate();
 
   const dictframes = document.getElementById("dictframes");
   LookupButton.all.forEach((button) => { dictframes.appendChild(button.frame); });

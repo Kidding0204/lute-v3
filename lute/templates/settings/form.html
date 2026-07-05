@@ -115,6 +115,45 @@
 
     <tr>
       <td>
+        <h2>LLM Lookup</h2>
+      </td>
+    </tr>
+    {% for f in [
+    form.llm_lookup_enabled,
+    form.llm_lookup_url,
+    form.llm_lookup_api_key,
+    form.llm_lookup_model,
+    form.llm_lookup_timeout,
+    ]%}
+    <tr>
+      <td>{{ f.label }}</td>
+      <td>{{ f(class="form-control") }}</td>
+    </tr>
+    {% endfor %}
+    <tr>
+      <td>
+        {{ form.llm_lookup_prompt.label }}
+        <img
+          id="about_llm_lookup_prompt" style="margin-right:10px;"
+          src="{{ url_for('static', filename='icn/question-balloon.png') }}"
+          title="Click for details"
+          onclick="$('#llm_lookup_prompt_help').toggle();"
+          />
+        <blockquote id="llm_lookup_prompt_help" style="width:60%; display: none;">
+          <p>Use placeholders [TERM], [SENTENCE], [PARAGRAPH], and [LANGUAGE].
+            If none are included, Lute appends the clicked term and context to
+            the prompt.</p>
+          <p>The API URL should point to an OpenAI-compatible chat completions
+            endpoint.</p>
+        </blockquote>
+      </td>
+      <td>
+        {{ form.llm_lookup_prompt(class="form-largetextarea") }}
+      </td>
+    </tr>
+
+    <tr>
+      <td>
         <h2>Anki</h2>
       </td>
     </tr>

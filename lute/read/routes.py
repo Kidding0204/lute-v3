@@ -2,8 +2,10 @@
 /read endpoints.
 """
 
+from markupsafe import escape
 from flask import Blueprint, flash, request, render_template, redirect, jsonify
 from lute.read.service import Service
+from lute.read.llm_lookup import LlmLookupException, LlmLookupService
 from lute.read.forms import TextForm
 from lute.term.model import Repository
 from lute.term.routes import handle_term_form
@@ -267,6 +269,25 @@ def term_popup(termid):
         "read/termpopup.html",
         data=d,
     )
+
+
+@bp.route("/llm_lookup", methods=["POST"])
+def llm_lookup():
+    """
+    Contextual term lookup through an OpenAI-compatible LLM endpoint.
+    """
+    data = request.json or {}
+    svc = LlmLookupService(db.session)
+    try:
+        result = svc.lookup(
+            data.get("term"),
+            data.get("sentence"),
+            data.get("paragraph"),
+            data.get("lang_id"),
+        )
+        return jsonify({"success": True, "result": result})
+    except LlmLookupException as e:
+        return jsonify({"success": False, "error": str(escape(str(e)))}), 400
 
 
 @bp.route("/flashcopied", methods=["GET"])

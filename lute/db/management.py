@@ -6,6 +6,7 @@ import os
 from sqlalchemy import text
 from flask import current_app
 from lute.models.setting import UserSetting
+from lute.read.llm_lookup import DEFAULT_LLM_LOOKUP_PROMPT
 from lute.settings.hotkey_data import initial_hotkey_defaults
 from lute.models.repositories import UserSettingRepository
 
@@ -105,6 +106,13 @@ def add_default_user_settings(session, default_user_backup_path):
         # Term popups:
         "term_popup_promote_parent_translation": True,
         "term_popup_show_components": True,
+        # LLM lookup:
+        "llm_lookup_enabled": False,
+        "llm_lookup_url": "https://api.openai.com/v1/chat/completions",
+        "llm_lookup_api_key": "",
+        "llm_lookup_model": "",
+        "llm_lookup_prompt": DEFAULT_LLM_LOOKUP_PROMPT,
+        "llm_lookup_timeout": 30,
         # Anki:
         "use_ankiconnect": False,
         "ankiconnect_url": "http://127.0.0.1:8765",

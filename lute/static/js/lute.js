@@ -244,6 +244,7 @@ function show_multiword_term_edit_form(selected) {
   if (text == "")
     return;
   const lid = parseInt(selected.eq(0).data('lang-id'));
+  set_llm_lookup_context_from_element(selected.eq(0), text);
   // "/" in the term cause problems with routing, so hack a fix.
   const sendtext = text.replace(/\//g, "LUTESLASH");
   _show_wordframe_url(`/read/termform/${lid}/${sendtext}`);
@@ -346,6 +347,7 @@ let word_clicked = function(el, e) {
     $('span.kwordmarked').not(el).removeClass('kwordmarked');
     if (el.hasClass('kwordmarked')) {
       el.removeClass('hasflash');
+      set_llm_lookup_context_from_element(el);
       show_term_edit_form(el);
     }
     else {
@@ -668,6 +670,25 @@ let _get_textitems_text = function(textitemspans) {
     return ptext.replace(/\u200B/g, '');
   });
   return paratexts.join('\n').trim();
+}
+
+
+function set_llm_lookup_context_from_element(el, override_term = null) {
+  if (typeof LookupButton === "undefined")
+    return;
+
+  const sentence_id = el.attr('data-sentence-id');
+  const paragraph_id = el.attr('data-paragraph-id');
+
+  const sentence_spans = $(`span.textitem[data-sentence-id="${sentence_id}"]`).toArray();
+  const paragraph_spans = $(`span.textitem[data-paragraph-id="${paragraph_id}"]`).toArray();
+  const term = override_term ?? el.text();
+
+  LookupButton.CURRENT_CONTEXT = {
+    term: term.replace(/\u200B/g, '').trim(),
+    sentence: _get_textitems_text(sentence_spans),
+    paragraph: _get_textitems_text(paragraph_spans),
+  };
 }
 
 

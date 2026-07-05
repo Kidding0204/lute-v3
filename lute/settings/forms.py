@@ -46,6 +46,17 @@ class UserSettingsForm(FlaskForm):
     )
     term_popup_show_components = BooleanField("Show component terms")
 
+    llm_lookup_enabled = BooleanField("Enable LLM lookup")
+    llm_lookup_url = StringField("LLM API URL")
+    llm_lookup_api_key = StringField("LLM API key")
+    llm_lookup_model = StringField("LLM model")
+    llm_lookup_prompt = TextAreaField("LLM prompt")
+    llm_lookup_timeout = IntegerField(
+        "LLM request timeout",
+        validators=[InputRequired(), NumberRange(min=1, max=300)],
+        render_kw={"title": "Timeout in seconds for contextual LLM lookups."},
+    )
+
     mecab_path = StringField("MECAB_PATH environment variable")
     reading_choices = [
         ("katakana", "Katakana"),

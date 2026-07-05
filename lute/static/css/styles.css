@@ -1635,6 +1635,12 @@ input[type="checkbox"][disabled] + label {
     border-bottom: none;
 }
 
+#dicttabsstatic .dict-btn.dict-llm-btn {
+    width: 3.5rem;
+    border: 1px solid #85c0ee;
+    border-bottom: none;
+}
+
 .dict-btn:not(#dict-image-btn):not(.dict-btn-select):last-of-type {
     border-right: 1px solid #aaceea;
 }
