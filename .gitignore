@@ -15,6 +15,9 @@ docker-compose.yml
 # user data
 data/
 
+# Isolated feature worktrees.
+/.worktrees/
+
 ##########################
 # Standard python ignores.
 
