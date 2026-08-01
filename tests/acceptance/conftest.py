@@ -11,13 +11,15 @@ import os
 import re
 import tempfile
 import time
+from collections import OrderedDict
 import yaml
 import requests
 
 import pytest
 from pytest_bdd import given, when, then, parsers
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from tests.acceptance.lute_test_client import LuteTestClient
+from tests.epub_utils import image_bytes, write_epub
 
 
 def pytest_addoption(parser):
@@ -257,6 +259,110 @@ def given_book_from_file(luteclient, lang, title, filename):
     thisdir = os.path.dirname(os.path.realpath(__file__))
     fullpath = os.path.join(thisdir, "sample_files", filename)
     luteclient.make_book_from_file(title, fullpath, lang)
+
+
+@given(parsers.parse('an illustrated Spanish EPUB named "{title}"'))
+def given_illustrated_epub(luteclient, title):
+    """Generate and import an illustrated EPUB fixture."""
+    chapters = OrderedDict(
+        [
+            (
+                "chapter.xhtml",
+                """
+                <p>Before.</p>
+                <img src="images/large.png" alt="Large illustration">
+                <p>Between.</p>
+                <img src="images/small.png" alt="Small illustration">
+                <figure>
+                  <img src="images/unsupported.svg" alt="Vector illustration">
+                  <figcaption>Unsupported vector caption</figcaption>
+                </figure>
+                <p>After.</p>
+                """,
+            )
+        ]
+    )
+    resources = {
+        "images/large.png": image_bytes("PNG", (1600, 1200), "red"),
+        "images/small.png": image_bytes("PNG", (12, 8), "blue"),
+        "images/unsupported.svg": b"<svg xmlns='http://www.w3.org/2000/svg'/>",
+    }
+    with tempfile.TemporaryDirectory() as directory:
+        path = write_epub(
+            os.path.join(directory, "illustrated.epub"), chapters, resources
+        )
+        luteclient.make_book_from_file(title, str(path), "Spanish")
+
+
+@then("EPUB illustrations are responsive and ordered")
+def then_epub_images_are_responsive(luteclient):
+    """Verify image order, accessibility, sizing, and fallback markup."""
+    page = luteclient.page
+    figures = page.locator("#thetext > figure.epub-image")
+    expect(figures).to_have_count(3)
+    tags = page.locator("#thetext > p, #thetext > figure").evaluate_all(
+        "nodes => nodes.map(node => node.tagName)"
+    )
+    assert tags == ["P", "FIGURE", "P", "FIGURE", "FIGURE", "P"]
+
+    images = figures.locator("img")
+    expect(images).to_have_count(2)
+    expect(images.nth(0)).to_have_attribute("alt", "Large illustration")
+    expect(images.nth(1)).to_have_attribute("alt", "Small illustration")
+
+    pane = page.locator("#thetext")
+    pane_box = pane.bounding_box()
+    large_box = images.nth(0).bounding_box()
+    viewport = page.viewport_size
+    assert large_box["width"] <= pane_box["width"] + 1
+    assert large_box["height"] <= viewport["height"] * 0.8 + 1
+    assert pane.evaluate("node => node.scrollWidth <= node.clientWidth + 1")
+
+    small = images.nth(1).evaluate(
+        "node => ({rendered: node.getBoundingClientRect().width, natural: node.naturalWidth})"
+    )
+    assert small["rendered"] <= small["natural"] + 1
+
+    unavailable = figures.nth(2)
+    expect(unavailable.locator(".epub-image-unavailable-label")).to_have_text(
+        "Image unavailable"
+    )
+    expect(unavailable.locator(".epub-image-alt-text")).to_have_text(
+        "Vector illustration"
+    )
+    expect(unavailable.locator("figcaption")).to_have_text("Unsupported vector caption")
+    expect(unavailable.locator("a")).to_have_count(0)
+
+
+@then("clicking the first EPUB illustration opens the validated resource")
+def then_epub_image_opens_resource(luteclient):
+    """Verify the full-size image link resolves to the owned resource."""
+    page = luteclient.page
+    with page.expect_popup() as popup_info:
+        page.locator("#thetext > figure.epub-image a").first.click()
+    popup = popup_info.value
+    popup.wait_for_load_state()
+    assert re.search(r"/bookimages/\d+/[0-9a-f]+\.png$", popup.url)
+    natural_size = popup.locator("img").evaluate(
+        "node => [node.naturalWidth, node.naturalHeight]"
+    )
+    assert natural_size == [1600, 1200]
+    popup.close()
+
+
+@then("three EPUB figures remain visible after refresh")
+def then_epub_figures_survive_refresh(luteclient):
+    """Verify term updates do not remove imported figures."""
+    expect(luteclient.page.locator("#thetext > figure.epub-image")).to_have_count(3)
+
+
+@then("EPUB figures follow the edited paragraph")
+def then_epub_figures_follow_edited_paragraph(luteclient):
+    """Verify saved anchors clamp after a shortened edited page."""
+    tags = luteclient.page.locator("#thetext > p, #thetext > figure").evaluate_all(
+        "nodes => nodes.map(node => node.tagName)"
+    )
+    assert tags == ["P", "FIGURE", "FIGURE", "FIGURE"]
     _sleep(0.2)  # Hack!
 
 

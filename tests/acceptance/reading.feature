@@ -17,6 +17,22 @@ Feature: User can actually read and stuff.
 
 
     @mobile
+    Scenario: Newly imported illustrated EPUB is responsive and interactive
+        Given an illustrated Spanish EPUB named "Illustrated EPUB"
+        Then EPUB illustrations are responsive and ordered
+        And clicking the first EPUB illustration opens the validated resource
+
+        When I click "Before" and press hotkey "1"
+        Then three EPUB figures remain visible after refresh
+
+        When I change the current text content to:
+            Rewritten.
+        Then the reading pane shows:
+            Rewritten/.
+        And EPUB figures follow the edited paragraph
+
+
+    @mobile
     Scenario: Updating term status updates the reading frame
         Given a Spanish book "Hola" with content:
             Hola. Adios amigo.
