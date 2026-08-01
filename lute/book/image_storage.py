@@ -177,6 +177,8 @@ class ImageStaging(AbstractContextManager):
     def install(self, book_id):
         """Atomically move staged files into their permanent per-book directory."""
         destination = self.root / str(book_id)
+        if destination.exists():
+            shutil.rmtree(destination)
         os.replace(self.path, destination)
         self._installed_path = destination
         self.path = None

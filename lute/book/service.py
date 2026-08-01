@@ -4,6 +4,7 @@ book helper routines.
 
 import os
 import shutil
+from contextlib import contextmanager
 from io import StringIO, TextIOWrapper, BytesIO
 from datetime import datetime
 import uuid
@@ -11,11 +12,48 @@ from dataclasses import dataclass
 from tempfile import TemporaryFile
 import requests
 from bs4 import BeautifulSoup
-from flask import current_app, flash
+from flask import current_app, flash, has_request_context
 from openepub import Epub, EpubError
 from pypdf import PdfReader
 from subtitle_parser import SrtParser, WebVttParser
 from lute.book.model import Repository
+from lute.book.epub import EpubDocumentExtractor, EpubExtractionError
+from lute.book.epub_pagination import EpubPaginator
+from lute.book.image_storage import BookImageStorage, ImageImportLimitError
+from lute.models.repositories import LanguageRepository
+
+
+@contextmanager
+def _open_text_source(book):
+    """Yield the selected text filename and a seekable binary stream."""
+    if book.text_stream is not None:
+        if book.text_stream_filename is None:
+            raise BookImportException("Must set text_stream_filename")
+        stream = book.text_stream
+        try:
+            seekable = stream.seekable()
+        except (AttributeError, OSError):
+            seekable = False
+        if seekable:
+            stream.seek(0)
+            yield book.text_stream_filename, stream
+            return
+        with TemporaryFile() as copied:
+            shutil.copyfileobj(stream, copied)
+            copied.seek(0)
+            yield book.text_stream_filename, copied
+            return
+
+    if book.text_source_path is not None:
+        if not os.path.exists(book.text_source_path):
+            raise BookImportException(
+                f"Missing file {book.text_source_path} given in text_source_path"
+            )
+        with open(book.text_source_path, "rb") as stream:
+            yield book.text_source_path, stream
+            return
+
+    yield None, None
 
 
 class BookImportException(Exception):
@@ -177,6 +215,57 @@ class FileTextExtraction:
 class Service:
     "Service."
 
+    def _prepare_epub(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+        self, book, filename, stream, session, staging
+    ):
+        """Extract and paginate an EPUB into import-only pages."""
+        try:
+            document = EpubDocumentExtractor(staging).extract(stream)
+            language = LanguageRepository(session).find(book.language_id)
+            book.imported_pages = EpubPaginator(
+                language,
+                book.split_by,
+                book.threshold_page_tokens,
+            ).paginate(document.blocks)
+        except (EpubExtractionError, ImageImportLimitError) as exc:
+            raise BookImportException(
+                message=f"Could not parse {filename} (error: {str(exc)})",
+                cause=exc,
+            ) from exc
+
+        if not book.imported_pages:
+            raise BookImportException(f"{filename} is empty.")
+        return document.warning_counts
+
+    def _import_epub(self, book, filename, stream, session):
+        """Persist one EPUB and its staged images as a coordinated transaction."""
+        storage = BookImageStorage(
+            current_app.env_config.bookimagespath,
+            current_app.env_config.temppath,
+        )
+        with storage.staging() as staging:
+            warning_counts = self._prepare_epub(
+                book, filename, stream, session, staging
+            )
+            repo = Repository(session)
+            dbbook = repo.add(book)
+            try:
+                session.flush()
+                staging.install(dbbook.id)
+                repo.commit()
+                staging.mark_committed()
+            except Exception:
+                session.rollback()
+                raise
+
+        if warning_counts and has_request_context():
+            details = ", ".join(
+                f"{count} {reason}"
+                for reason, count in sorted(warning_counts.items())
+            )
+            flash(f"EPUB imported with unavailable images: {details}.", "notice")
+        return dbbook
+
     def _unique_fname(self, filename):
         """
         Return secure name pre-pended with datetime string.
@@ -247,19 +336,6 @@ class Service:
             if p is None:
                 raise BookImportException(f"Must set {fldname}")
 
-        fte = FileTextExtraction()
-        if book.text_source_path:
-            _raise_if_file_missing(book.text_source_path, "text_source_path")
-            tsp = book.text_source_path
-            with open(tsp, mode="rb") as stream:
-                book.text = fte.get_file_content(tsp, stream)
-
-        if book.text_stream:
-            _raise_if_none(book.text_stream_filename, "text_stream_filename")
-            book.text = fte.get_file_content(
-                book.text_stream_filename, book.text_stream
-            )
-
         if book.audio_source_path:
             _raise_if_file_missing(book.audio_source_path, "audio_source_path")
             newname = self._unique_fname(book.audio_source_path)
@@ -277,6 +353,17 @@ class Service:
                 ):  # Read the stream in chunks (e.g., 8 KB)
                     fcopy.write(chunk)
             book.audio_filename = newname
+
+        fte = FileTextExtraction()
+        with _open_text_source(book) as (filename, stream):
+            is_epub = (
+                filename is not None
+                and os.path.splitext(filename)[1].lower() == ".epub"
+            )
+            if stream is not None and not is_epub:
+                book.text = fte.get_file_content(filename, stream)
+            if is_epub:
+                return self._import_epub(book, filename, stream, session)
 
         repo = Repository(session)
         dbbook = repo.add(book)
