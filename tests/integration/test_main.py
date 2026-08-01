@@ -24,6 +24,7 @@ def test_init_no_existing_database(testconfig):
 
     assert os.path.exists(testconfig.dbfilename) is True, "db exists"
     assert testconfig.dbname.startswith("test_")
+    assert os.path.isdir(testconfig.bookimagespath)
 
     def assert_tables_exist(msg: str):
         with closing(sqlite3.connect(testconfig.dbfilename)) as conn:

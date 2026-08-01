@@ -139,6 +139,42 @@ class Book(
         return self.language.is_supported
 
 
+class TextImage(db.Model):
+    """An EPUB image occurrence anchored to a text paragraph boundary."""
+
+    __tablename__ = "textimages"
+
+    id = db.Column("TiID", db.Integer, primary_key=True)
+    text_id = db.Column(
+        "TiTxID", db.Integer, db.ForeignKey("texts.TxID"), nullable=False
+    )
+    filename = db.Column("TiFilename", db.String, nullable=True)
+    media_type = db.Column("TiMediaType", db.String(50), nullable=True)
+    paragraph_index = db.Column("TiParagraphIndex", db.Integer, nullable=False, default=0)
+    sequence = db.Column("TiSequence", db.Integer, nullable=False, default=0)
+    alt_text = db.Column("TiAltText", db.Text, nullable=True)
+    caption = db.Column("TiCaption", db.Text, nullable=True)
+    unavailable_reason = db.Column("TiUnavailableReason", db.String(20), nullable=True)
+
+    text = db.relationship("Text", back_populates="images")
+
+    def __init__(
+        self,
+        filename,
+        media_type,
+        paragraph_index,
+        sequence,
+        alt_text="",
+        caption="",
+    ):
+        self.filename = filename
+        self.media_type = media_type
+        self.paragraph_index = paragraph_index
+        self.sequence = sequence
+        self.alt_text = alt_text
+        self.caption = caption
+
+
 # TODO zzfuture fix: rename class and table to Page/pages
 class Text(db.Model):
     """
@@ -156,6 +192,16 @@ class Text(db.Model):
     word_count = db.Column("TxWordCount", db.Integer, nullable=True)
 
     book = db.relationship("Book", back_populates="texts")
+    images = db.relationship(
+        "TextImage",
+        back_populates="text",
+        order_by=(
+            TextImage.paragraph_index,
+            TextImage.sequence,
+            TextImage.id,
+        ),
+        cascade="all, delete-orphan",
+    )
     bookmarks = db.relationship(
         "TextBookmark",
         back_populates="text",

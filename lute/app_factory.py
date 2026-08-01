@@ -90,6 +90,10 @@ def _setup_app_dirs(app_config):
             "Database backups created by Lute at app start, just in case.",
         ],
         [
+            app_config.bookimagespath,
+            "Imported EPUB images. Each subfolder is a book ID.",
+        ],
+        [
             app_config.userimagespath,
             "User images.  Each subfolder is a language's ID.",
         ],
