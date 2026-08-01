@@ -28,7 +28,17 @@ def _mock_response(content):
     "Return a mocked requests response."
     response = MagicMock()
     response.raise_for_status.return_value = None
+    response.headers = {"Content-Type": "application/json"}
     response.json.return_value = {"choices": [{"message": {"content": content}}]}
+    return response
+
+
+def _mock_streaming_response(lines):
+    "Return a mocked streaming requests response."
+    response = MagicMock()
+    response.raise_for_status.return_value = None
+    response.headers = {"Content-Type": "text/event-stream"}
+    response.iter_lines.return_value = lines
     return response
 
 
@@ -67,3 +77,28 @@ def test_llm_lookup_requires_enabled_setting(app_context):
             LlmLookupService(db.session).lookup("gato", "", "", None)
 
     mock_post.assert_not_called()
+
+
+def test_llm_lookup_streams_openai_compatible_delta_chunks(spanish):
+    "Streaming lookup requests stream mode and yields delta content chunks."
+    _configure_llm_settings()
+    lines = [
+        'data: {"choices":[{"delta":{"content":"contextual "}}]}',
+        'data: {"choices":[{"delta":{"content":"meaning"}}]}',
+        "data: [DONE]",
+    ]
+
+    with patch("lute.read.llm_lookup.requests.post") as mock_post:
+        mock_post.return_value = _mock_streaming_response(lines)
+        chunks = list(
+            LlmLookupService(db.session).stream_lookup(
+                "gato", "El gato duerme.", "El gato duerme. Es negro.", spanish.id
+            )
+        )
+
+    assert chunks == ["contextual ", "meaning"]
+    mock_post.assert_called_once()
+    _, kwargs = mock_post.call_args
+    assert kwargs["stream"] is True
+    assert kwargs["json"]["stream"] is True
+    assert kwargs["json"]["model"] == "test-model"

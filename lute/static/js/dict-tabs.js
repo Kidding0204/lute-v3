@@ -165,6 +165,124 @@ class LlmLookupButton extends GeneralLookupButton {
       };
     };
 
+    let _escape_html = function(text) {
+      const chars = {
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        "\"": "&quot;",
+        "'": "&#039;",
+      };
+      return `${text ?? ""}`.replace(/[&<>"']/g, (c) => chars[c]);
+    };
+
+    let _render_inline_markdown = function(text) {
+      let rendered = _escape_html(text);
+      rendered = rendered.replace(/`([^`]+)`/g, "<code>$1</code>");
+      rendered = rendered.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      rendered = rendered.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+      rendered = rendered.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+      rendered = rendered.replace(/_([^_]+)_/g, "<em>$1</em>");
+      return rendered;
+    };
+
+    let _render_markdown = function(markdown) {
+      const lines = `${markdown ?? ""}`.replace(/\r\n/g, "\n").split("\n");
+      const html = [];
+      let listType = null;
+      let inCodeBlock = false;
+      let codeLines = [];
+
+      let close_list = function() {
+        if (listType != null) {
+          html.push(`</${listType}>`);
+          listType = null;
+        }
+      };
+
+      let open_list = function(type) {
+        if (listType == type)
+          return;
+        close_list();
+        listType = type;
+        html.push(`<${type}>`);
+      };
+
+      let close_code_block = function() {
+        html.push(`<pre><code>${_escape_html(codeLines.join("\n"))}</code></pre>`);
+        inCodeBlock = false;
+        codeLines = [];
+      };
+
+      lines.forEach((line) => {
+        const trimmed = line.trim();
+
+        if (trimmed.startsWith("```")) {
+          close_list();
+          if (inCodeBlock)
+            close_code_block();
+          else {
+            inCodeBlock = true;
+            codeLines = [];
+          }
+          return;
+        }
+
+        if (inCodeBlock) {
+          codeLines.push(line);
+          return;
+        }
+
+        if (trimmed == "") {
+          close_list();
+          return;
+        }
+
+        const heading = trimmed.match(/^(#{1,4})\s+(.+)$/);
+        if (heading) {
+          close_list();
+          const level = heading[1].length + 1;
+          html.push(`<h${level}>${_render_inline_markdown(heading[2])}</h${level}>`);
+          return;
+        }
+
+        const unordered = trimmed.match(/^[-*]\s+(.+)$/);
+        if (unordered) {
+          open_list("ul");
+          html.push(`<li>${_render_inline_markdown(unordered[1])}</li>`);
+          return;
+        }
+
+        const ordered = trimmed.match(/^\d+\.\s+(.+)$/);
+        if (ordered) {
+          open_list("ol");
+          html.push(`<li>${_render_inline_markdown(ordered[1])}</li>`);
+          return;
+        }
+
+        const quote = trimmed.match(/^>\s?(.+)$/);
+        if (quote) {
+          close_list();
+          html.push(`<blockquote>${_render_inline_markdown(quote[1])}</blockquote>`);
+          return;
+        }
+
+        if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
+          close_list();
+          html.push("<hr>");
+          return;
+        }
+
+        close_list();
+        html.push(`<p>${_render_inline_markdown(line)}</p>`);
+      });
+
+      if (inCodeBlock)
+        close_code_block();
+      close_list();
+      return html.join("\n");
+    };
+
     let _write_frame = function(iframe, title, body, is_error = false) {
       const doc = iframe.contentDocument || iframe.contentWindow.document;
       const typography = _reader_typography();
@@ -181,22 +299,85 @@ class LlmLookupButton extends GeneralLookupButton {
       margin: 12px;
       color: #222;
     }
-    h1 { font-size: 1em; margin: 0 0 0.75rem 0; }
-    pre { white-space: pre-wrap; word-break: break-word; font: inherit; }
+    h1 {
+      color: #111;
+      font-size: 1em;
+      letter-spacing: 0;
+      margin: 0 0 0.75rem 0;
+      padding-bottom: 0.4rem;
+      border-bottom: 1px solid #d7dde5;
+    }
+    h2, h3, h4, h5 {
+      color: #111;
+      letter-spacing: 0;
+      line-height: 1.25;
+      margin: 1rem 0 0.35rem;
+    }
+    h2 { font-size: 1.25em; }
+    h3 { font-size: 1.13em; }
+    h4, h5 { font-size: 1em; }
+    p { margin: 0 0 0.75rem; }
+    ul, ol { margin: 0 0 0.85rem 1.45rem; padding: 0; }
+    li { margin: 0.25rem 0; padding-left: 0.15rem; }
+    blockquote {
+      border-left: 4px solid #68ace0;
+      color: #333;
+      margin: 0.75rem 0;
+      padding: 0.2rem 0 0.2rem 0.8rem;
+      background: #f4f9fd;
+    }
+    code {
+      background: #eef2f6;
+      border: 1px solid #d9e0e7;
+      border-radius: 3px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+      padding: 0.05rem 0.25rem;
+    }
+    pre {
+      background: #f6f8fa;
+      border: 1px solid #d9e0e7;
+      border-radius: 4px;
+      margin: 0.85rem 0;
+      overflow: auto;
+      padding: 0.65rem 0.75rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+    }
+    hr { border: 0; border-top: 1px solid #d7dde5; margin: 1rem 0; }
+    strong { color: #111; font-weight: 700; }
     .error { color: #9f1d1d; }
   </style>
 </head>
 <body class="${is_error ? 'error' : ''}">
   <h1></h1>
-  <pre id="llm-result"></pre>
+  <div id="llm-result"></div>
 </body>
 </html>`);
       doc.close();
       doc.querySelector("h1").textContent = title;
-      doc.querySelector("#llm-result").textContent = body;
+      doc.querySelector("#llm-result").innerHTML = _render_markdown(body);
     };
 
-    let handler = function(iframe) {
+    let _set_frame_body = function(iframe, body) {
+      const doc = iframe.contentDocument || iframe.contentWindow.document;
+      const result = doc.querySelector("#llm-result");
+      if (result == null)
+        return;
+      const nearBottom = doc.documentElement.scrollHeight -
+        doc.documentElement.scrollTop -
+        doc.documentElement.clientHeight < 40;
+      result.innerHTML = _render_markdown(body);
+      if (nearBottom)
+        doc.documentElement.scrollTop = doc.documentElement.scrollHeight;
+    };
+
+    let handler = async function(iframe) {
       if (!LUTE_USER_SETTINGS.llm_lookup_enabled) {
         _write_frame(iframe, "LLM lookup", "LLM lookup is disabled.", true);
         return;
@@ -211,29 +392,59 @@ class LlmLookupButton extends GeneralLookupButton {
 
       _write_frame(iframe, "LLM lookup", "Loading...");
       const context = LookupButton.CURRENT_CONTEXT ?? {};
-      fetch("/read/llm_lookup", {
-        method: "POST",
-        cache: "no-cache",
-        credentials: "same-origin",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({
-          term: term,
-          lang_id: LookupButton.LANG_ID,
-          sentence: context.sentence ?? "",
-          paragraph: context.paragraph ?? "",
-        })
-      })
-      .then(resp => resp.json().then(data => ({ok: resp.ok, data: data})))
-      .then(({ok, data}) => {
-        if (!ok || data.success !== true) {
+      const request = {
+        term: term,
+        lang_id: LookupButton.LANG_ID,
+        sentence: context.sentence ?? "",
+        paragraph: context.paragraph ?? "",
+      };
+
+      try {
+        const resp = await fetch("/read/llm_lookup_stream", {
+          method: "POST",
+          cache: "no-cache",
+          credentials: "same-origin",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify(request)
+        });
+
+        if (!resp.ok) {
+          const data = await resp.json();
           _write_frame(iframe, "LLM lookup failed", data.error ?? "Unknown error", true);
           return;
         }
-        _write_frame(iframe, "LLM lookup", data.result);
-      })
-      .catch(error => {
+
+        if (resp.body == null) {
+          const text = await resp.text();
+          _write_frame(iframe, "LLM lookup", text);
+          return;
+        }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let fullText = "";
+        let done = false;
+        while (!done) {
+          const readResult = await reader.read();
+          done = readResult.done;
+          if (readResult.value) {
+            fullText += decoder.decode(readResult.value, {stream: !done});
+            _set_frame_body(iframe, fullText);
+          }
+        }
+
+        const tail = decoder.decode();
+        if (tail != "") {
+          fullText += tail;
+          _set_frame_body(iframe, fullText);
+        }
+        if (fullText.trim() == "") {
+          _write_frame(iframe, "LLM lookup failed", "LLM response was empty.", true);
+        }
+      }
+      catch(error) {
         _write_frame(iframe, "LLM lookup failed", error.toString(), true);
-      });
+      }
     };
 
     super("dict-llm-btn", "AI", "Contextual LLM lookup", "dict-llm-btn", handler);

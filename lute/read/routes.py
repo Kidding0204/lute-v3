@@ -3,7 +3,16 @@
 """
 
 from markupsafe import escape
-from flask import Blueprint, flash, request, render_template, redirect, jsonify
+from flask import (
+    Blueprint,
+    flash,
+    request,
+    render_template,
+    redirect,
+    jsonify,
+    Response,
+    stream_with_context,
+)
 from lute.read.service import Service
 from lute.read.llm_lookup import LlmLookupException, LlmLookupService
 from lute.read.forms import TextForm
@@ -288,6 +297,38 @@ def llm_lookup():
         return jsonify({"success": True, "result": result})
     except LlmLookupException as e:
         return jsonify({"success": False, "error": str(escape(str(e)))}), 400
+
+
+@bp.route("/llm_lookup_stream", methods=["POST"])
+def llm_lookup_stream():
+    """
+    Stream contextual term lookup from an OpenAI-compatible LLM endpoint.
+    """
+    data = request.json or {}
+    svc = LlmLookupService(db.session)
+    try:
+        chunks = svc.stream_lookup(
+            data.get("term"),
+            data.get("sentence"),
+            data.get("paragraph"),
+            data.get("lang_id"),
+        )
+    except LlmLookupException as e:
+        return jsonify({"success": False, "error": str(escape(str(e)))}), 400
+
+    def generate():
+        try:
+            yield from chunks
+        except LlmLookupException as e:
+            yield f"\n\nLLM lookup failed: {str(escape(str(e)))}"
+
+    response = Response(
+        stream_with_context(generate()),
+        content_type="text/plain; charset=utf-8",
+    )
+    response.headers["Cache-Control"] = "no-cache"
+    response.headers["X-Accel-Buffering"] = "no"
+    return response
 
 
 @bp.route("/flashcopied", methods=["GET"])
