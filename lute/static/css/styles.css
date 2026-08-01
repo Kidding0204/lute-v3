@@ -2361,3 +2361,33 @@ div#termimagesearch span img {
     object-fit: cover;
     display: block;
 }
+
+figure.epub-image {
+    margin: 1rem auto;
+    max-width: 100%;
+    text-align: center;
+}
+
+figure.epub-image img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 80vh;
+    margin: 0 auto;
+    object-fit: contain;
+}
+
+figure.epub-image figcaption,
+.epub-image-placeholder {
+    max-width: 100%;
+    margin-top: 0.4rem;
+    overflow-wrap: anywhere;
+    color: var(--font-color);
+    font-size: 0.9rem;
+}
+
+.epub-image-placeholder {
+    padding: 0.75rem;
+    border: 1px solid currentColor;
+}

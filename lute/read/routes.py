@@ -191,8 +191,12 @@ def start_reading(bookid, pagenum):
         flash(f"No book matching id {bookid}")
         return redirect("/", 302)
     service = Service(db.session)
-    paragraphs = service.start_reading(book, pagenum)
-    return render_template("read/page_content.html", paragraphs=paragraphs)
+    content = service.get_page_content(book, pagenum, True)
+    return render_template(
+        "read/page_content.html",
+        paragraphs=content.paragraphs,
+        images_by_boundary=content.images_by_boundary,
+    )
 
 
 @bp.route("/refresh_page/<int:bookid>/<int:pagenum>", methods=["GET"])
@@ -203,8 +207,12 @@ def refresh_page(bookid, pagenum):
         flash(f"No book matching id {bookid}")
         return redirect("/", 302)
     service = Service(db.session)
-    paragraphs = service.get_paragraphs(book, pagenum)
-    return render_template("read/page_content.html", paragraphs=paragraphs)
+    content = service.get_page_content(book, pagenum, False)
+    return render_template(
+        "read/page_content.html",
+        paragraphs=content.paragraphs,
+        images_by_boundary=content.images_by_boundary,
+    )
 
 
 @bp.route("/empty", methods=["GET"])

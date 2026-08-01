@@ -3,6 +3,7 @@ Reading helpers.
 """
 
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import datetime
 import functools
 from lute.models.term import Term, Status
@@ -14,6 +15,14 @@ from lute.read.render.calculate_textitems import get_string_indexes
 from lute.term.model import Repository
 
 # from lute.utils.debug_helpers import DebugTimer
+
+
+@dataclass(frozen=True)
+class ReadingPageContent:
+    """Rendered paragraphs and images grouped by paragraph boundary."""
+
+    paragraphs: list
+    images_by_boundary: dict
 
 
 class TermPopup:
@@ -177,6 +186,16 @@ class Service:
     def get_paragraphs(self, dbbook, pagenum):
         "Get the paragraphs for the book."
         return self._get_reading_data(dbbook, pagenum, False)
+
+    def get_page_content(self, dbbook, pagenum, track_page_open):
+        """Get tokenized paragraphs and ordered, clamped image anchors."""
+        paragraphs = self._get_reading_data(dbbook, pagenum, track_page_open)
+        text = dbbook.text_at_page(pagenum)
+        images_by_boundary = defaultdict(list)
+        for image in text.images:
+            boundary = min(max(image.paragraph_index, 0), len(paragraphs))
+            images_by_boundary[boundary].append(image)
+        return ReadingPageContent(paragraphs, dict(images_by_boundary))
 
     def start_reading(self, dbbook, pagenum):
         "Start reading a page in the book, getting paragraphs."

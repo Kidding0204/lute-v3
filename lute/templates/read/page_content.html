@@ -1,5 +1,9 @@
 {% set sentence_id = 1 %}
 
+{% for image in images_by_boundary.get(0, []) %}
+{% include 'read/epub_image.html' %}
+{% endfor %}
+
 {% for para in paragraphs %}
 
 <p>
@@ -14,6 +18,10 @@
   {# Add a blank element for empty paragraphs (blank lines) to show up. #}
   <span class="textitem">&ZeroWidthSpace;</span>
 </p>
+
+{% for image in images_by_boundary.get(loop.index, []) %}
+{% include 'read/epub_image.html' %}
+{% endfor %}
 
 {% endfor %}
 

@@ -1,0 +1,15 @@
+<figure class="epub-image{% if image.filename is none %} epub-image-unavailable{% endif %}">
+  {% if image.filename is not none %}
+  <a href="{{ url_for('bookimages.get_image', bookid=image.text.book.id, filename=image.filename) }}"
+     target="_blank" rel="noopener">
+    <img src="{{ url_for('bookimages.get_image', bookid=image.text.book.id, filename=image.filename) }}"
+         alt="{{ image.alt_text or '' }}" loading="lazy" decoding="async">
+  </a>
+  {% else %}
+  <div class="epub-image-placeholder" role="img" aria-label="{{ image.alt_text or 'Image unavailable' }}">
+    <span class="epub-image-unavailable-label">Image unavailable</span>
+    {% if image.alt_text %}<span class="epub-image-alt-text">{{ image.alt_text }}</span>{% endif %}
+  </div>
+  {% endif %}
+  {% if image.caption %}<figcaption>{{ image.caption }}</figcaption>{% endif %}
+</figure>

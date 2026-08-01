@@ -3,6 +3,7 @@ Read service tests.
 """
 
 from lute.models.term import Term
+from lute.models.book import TextImage
 from lute.book.model import Book, Repository
 from lute.read.service import Service
 from lute.db import db
@@ -119,3 +120,34 @@ def test_start_reading_creates_Terms_for_unknown_words(english, app_context):
         len(textitems) == 0
     ), f"All text items should have a term, but got {textitems}"
     assert_sql_result(sql, ["cat", "dog"], "after start")
+
+
+def test_page_content_groups_and_clamps_images(english, app_context):
+    """Image anchors are grouped and constrained to rendered boundaries."""
+    book = Book()
+    book.title = "Illustrated"
+    book.language_id = english.id
+    book.text = "First.\nSecond."
+    dbbook = Repository(db.session).add(book)
+    page = dbbook.texts[0]
+    page.images.extend(
+        [
+            TextImage("before.png", "image/png", 0, 0, "", ""),
+            TextImage("middle.png", "image/png", 1, 0, "", ""),
+            TextImage("after.png", "image/png", 99, 0, "", ""),
+        ]
+    )
+    db.session.commit()
+
+    content = Service(db.session).get_page_content(dbbook, 1, False)
+
+    assert len(content.paragraphs) == 2
+    assert [image.filename for image in content.images_by_boundary[0]] == [
+        "before.png"
+    ]
+    assert [image.filename for image in content.images_by_boundary[1]] == [
+        "middle.png"
+    ]
+    assert [image.filename for image in content.images_by_boundary[2]] == [
+        "after.png"
+    ]
