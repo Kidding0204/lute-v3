@@ -31,6 +31,7 @@ def fixture_backup_directory(testconfig):
     # Cleanup prior to test.
     cleanup_directory(backup_dir)
     cleanup_directory(testconfig.userimagespath)
+    cleanup_directory(testconfig.bookimagespath)
 
     yield backup_dir
 
@@ -97,10 +98,17 @@ def test_backup_writes_file_to_output_dir(testconfig, bkp_dir, backup_settings):
     with open(os.path.join(img1, "file.txt"), "wb") as f:
         f.write(file_content)
 
+    book_images = os.path.join(testconfig.bookimagespath, "42")
+    os.makedirs(book_images, exist_ok=True)
+    with open(os.path.join(book_images, "illustration.png"), "wb") as output:
+        output.write(b"validated image")
+
     service = Service(db.session)
     service.create_backup(testconfig, backup_settings)
-    assert len(os.listdir(bkp_dir)) == 2  # db and directory
-    assert len(os.listdir(os.path.join(bkp_dir, "userimages_backup", "1"))) == 1
+    assert len(os.listdir(bkp_dir)) == 3  # database and two media directories
+    assert os.path.exists(
+        os.path.join(bkp_dir, "bookimages_backup", "42", "illustration.png")
+    )
     assert os.path.exists(os.path.join(bkp_dir, "userimages_backup", "1", "file.txt"))
 
 

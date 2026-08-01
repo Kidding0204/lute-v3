@@ -1,12 +1,14 @@
 """Owned EPUB image delivery and reading-page integration tests."""
 # pylint: disable=missing-function-docstring
 
+import logging
 from pathlib import Path
 
 from bs4 import BeautifulSoup
 
 from lute.db import db
-from lute.models.book import TextImage
+from lute.book.image_storage import BookImageStorage
+from lute.models.book import Book, TextImage
 from tests.epub_utils import image_bytes
 from tests.utils import make_book
 
@@ -82,3 +84,63 @@ def test_refresh_page_preserves_figures(app, app_context, client, english):
     book, _ = make_illustrated_book(app, english)
     html = client.get(f"/read/refresh_page/{book.id}/1").data
     assert BeautifulSoup(html, "html.parser").select_one("figure.epub-image")
+
+
+def test_delete_book_removes_rows_and_image_directory(
+    app, app_context, client, english
+):
+    book, image = make_illustrated_book(app, english, "delete-me.png")
+    book_id = book.id
+    filename = image.filename
+    book_dir = Path(app.env_config.bookimagespath) / str(book_id)
+    assert book_dir.is_dir()
+
+    response = client.post(f"/book/delete/{book_id}")
+
+    assert response.status_code == 302
+    assert db.session.get(Book, book_id) is None
+    assert db.session.query(TextImage).filter_by(filename=filename).count() == 0
+    assert not book_dir.exists()
+
+
+def test_delete_book_cleanup_failure_is_nonfatal(
+    app, app_context, client, english, monkeypatch, caplog
+):
+    book, _ = make_illustrated_book(app, english, "undeletable.png")
+    book_id = book.id
+
+    def fail_remove(_storage, _book_id):
+        raise OSError("permission denied")
+
+    monkeypatch.setattr(BookImageStorage, "remove_book", fail_remove)
+    with caplog.at_level(logging.WARNING):
+        response = client.post(f"/book/delete/{book_id}", follow_redirects=True)
+
+    assert response.status_code == 200
+    assert db.session.get(Book, book_id) is None
+    assert (
+        b"book was deleted, but its imported images could not be removed"
+        in response.data.lower()
+    )
+    assert "Could not remove imported images for deleted book" in caplog.text
+
+
+def test_deleting_page_keeps_shared_file_until_book_deletion(
+    app, app_context, english
+):
+    book = make_book("Shared", ["First.", "Second."], english)
+    db.session.add(book)
+    db.session.flush()
+    filename = "shared.png"
+    book_dir = Path(app.env_config.bookimagespath) / str(book.id)
+    book_dir.mkdir(parents=True, exist_ok=True)
+    (book_dir / filename).write_bytes(image_bytes("PNG"))
+    book.texts[0].images.append(TextImage(filename, "image/png", 1, 0))
+    book.texts[1].images.append(TextImage(filename, "image/png", 1, 0))
+    db.session.commit()
+
+    db.session.delete(book.texts[0])
+    db.session.commit()
+
+    assert (book_dir / filename).is_file()
+    assert db.session.query(TextImage).filter_by(filename=filename).count() == 1

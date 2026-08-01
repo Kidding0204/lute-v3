@@ -100,7 +100,16 @@ class Service:
         #     now = datetime.now().strftime("%H-%M-%S")
         #     print(f"{now} - {msg}", flush=True)
 
-        self._mirror_images_dir(app_config.userimagespath, settings.backup_dir)
+        self._mirror_images_dir(
+            app_config.userimagespath,
+            settings.backup_dir,
+            "userimages_backup",
+        )
+        self._mirror_images_dir(
+            app_config.bookimagespath,
+            settings.backup_dir,
+            "bookimages_backup",
+        )
 
         prefix = "manual_" if is_manual else ""
         if suffix is None:
@@ -176,13 +185,12 @@ class Service:
         for f in to_remove:
             os.remove(f.filepath)
 
-    def _mirror_images_dir(self, userimagespath, outdir):
-        "Copy the images to backup."
-        target_dir = os.path.join(outdir, "userimages_backup")
-        target_dir = os.path.abspath(target_dir)
+    def _mirror_images_dir(self, source_dir, outdir, backup_name):
+        """Copy one media tree into its stable backup directory."""
+        target_dir = os.path.abspath(os.path.join(outdir, backup_name))
         if not os.path.exists(target_dir):
             os.mkdir(target_dir)
-        shutil.copytree(userimagespath, target_dir, dirs_exist_ok=True)
+        shutil.copytree(source_dir, target_dir, dirs_exist_ok=True)
 
     def list_backups(self, outdir) -> List[DatabaseBackupFile]:
         "List all backup files."

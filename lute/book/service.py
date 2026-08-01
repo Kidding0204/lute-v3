@@ -215,6 +215,29 @@ class FileTextExtraction:
 class Service:
     "Service."
 
+    def delete_book(self, dbbook, session):
+        """Commit a book deletion, then best-effort remove its imported images."""
+        book_id = dbbook.id
+        session.delete(dbbook)
+        session.commit()
+
+        storage = BookImageStorage(
+            current_app.env_config.bookimagespath,
+            current_app.env_config.temppath,
+        )
+        try:
+            storage.remove_book(book_id)
+        except OSError:
+            current_app.logger.warning(
+                "Could not remove imported images for deleted book %s",
+                book_id,
+                exc_info=True,
+            )
+            flash(
+                "The book was deleted, but its imported images could not be removed.",
+                "notice",
+            )
+
     def _prepare_epub(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         self, book, filename, stream, session, staging
     ):

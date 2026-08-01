@@ -209,8 +209,7 @@ def unarchive(bookid):
 def delete(bookid):
     "Archive a book."
     b = _find_book(bookid)
-    db.session.delete(b)
-    db.session.commit()
+    BookService().delete_book(b, db.session)
     return redirect("/", 302)
 
 
