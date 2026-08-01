@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from io import BytesIO
 import logging
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
+import posixpath
 import shutil
 import tempfile
 import uuid
@@ -88,8 +89,7 @@ class ImageStaging(AbstractContextManager):
 
     @staticmethod
     def _normalize_archive_path(archive_path):
-        normalized = PurePosixPath(str(archive_path).replace("\\", "/"))
-        return str(normalized)
+        return posixpath.normpath(str(archive_path).replace("\\", "/")).lstrip("/")
 
     @staticmethod
     def _looks_like_svg(path, data):

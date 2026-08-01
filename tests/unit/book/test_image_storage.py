@@ -55,6 +55,15 @@ def test_stage_deduplicates_archive_resource(tmp_path):
             assert len(list(staging.path.iterdir())) == 1
 
 
+def test_stage_deduplicates_normalized_archive_paths(tmp_path):
+    storage = BookImageStorage(tmp_path / "final", tmp_path / "temp")
+    with archive_with(tmp_path, {"images/image.png": image_bytes("PNG")}) as archive:
+        with storage.staging() as staging:
+            first = staging.stage_archive_entry(archive, "images/image.png")
+            second = staging.stage_archive_entry(archive, "images/./image.png")
+            assert first == second
+
+
 @pytest.mark.parametrize(
     "name,content,reason",
     [
