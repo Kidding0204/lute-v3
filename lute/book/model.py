@@ -2,7 +2,12 @@
 Book domain objects.
 """
 
-from lute.models.book import BookTag, Book as DBBook, Text as DBText
+from lute.models.book import (
+    BookTag,
+    Book as DBBook,
+    Text as DBText,
+    TextImage as DBTextImage,
+)
 from lute.models.repositories import (
     BookRepository,
     BookTagRepository,
@@ -71,6 +76,7 @@ class Book:  # pylint: disable=too-many-instance-attributes
         self.language_name = None
         self.title = None
         self.text = None
+        self.imported_pages = None
         self.source_uri = None
         self.audio_filename = None
         self.audio_current_pos = None
@@ -184,7 +190,7 @@ class Repository:
 
         return pages
 
-    def _build_db_book(self, book):
+    def _build_db_book(self, book):  # pylint: disable=too-many-locals
         "Convert a book business object to a DBBook."
 
         lang_repo = LanguageRepository(self.session)
@@ -199,10 +205,27 @@ class Repository:
 
         b = None
         if book.id is None:
-            pages = self._split_pages(book, lang)
+            pages = (
+                self._split_pages(book, lang)
+                if book.imported_pages is None
+                else book.imported_pages
+            )
             b = DBBook(book.title, lang)
             for index, page in enumerate(pages):
-                _ = DBText(b, page, index + 1)
+                page_text = page if book.imported_pages is None else page.text
+                dbtext = DBText(b, page_text, index + 1)
+                if book.imported_pages is not None:
+                    for anchor in page.images:
+                        image = DBTextImage(
+                            anchor.image.filename,
+                            anchor.image.media_type,
+                            anchor.paragraph_index,
+                            anchor.sequence,
+                            anchor.alt_text,
+                            anchor.caption,
+                        )
+                        image.unavailable_reason = anchor.image.unavailable_reason
+                        dbtext.images.append(image)
         else:
             b = self.book_repo.find(book.id)
 

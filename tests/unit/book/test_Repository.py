@@ -208,3 +208,33 @@ def test_delete(app_context, new_book, repo):
     repo.delete(foundbook)
     repo.commit()
     assert_sql_result(sql, [], "Deleted")
+
+
+def test_repository_maps_imported_pages_and_images(app_context, english, repo):
+    from lute.book.epub_pagination import ImportedPage, PendingImageAnchor
+    from lute.book.image_storage import StagedImage
+
+    book = Book()
+    book.title = "Illustrated"
+    book.language_id = english.id
+    book.imported_pages = [
+        ImportedPage(
+            "First.\nSecond.",
+            [
+                PendingImageAnchor(
+                    StagedImage("image.png", "image/png", None),
+                    1,
+                    0,
+                    "alt",
+                    "caption",
+                )
+            ],
+        )
+    ]
+
+    dbbook = repo.add(book)
+    repo.commit()
+
+    assert dbbook.texts[0].text == "First.\nSecond."
+    assert dbbook.texts[0].images[0].filename == "image.png"
+    assert dbbook.texts[0].images[0].paragraph_index == 1
