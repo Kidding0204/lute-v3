@@ -215,6 +215,28 @@ class FileTextExtraction:
 class Service:
     "Service."
 
+    def _prepare_audio(self, book):
+        """Validate and copy an optional audio source using existing behavior."""
+        if book.audio_source_path:
+            if not os.path.exists(book.audio_source_path):
+                raise BookImportException(
+                    f"Missing file {book.audio_source_path} given in audio_source_path"
+                )
+            newname = self._unique_fname(book.audio_source_path)
+            filepath = os.path.join(current_app.env_config.useraudiopath, newname)
+            shutil.copy(book.audio_source_path, filepath)
+            book.audio_filename = newname
+
+        if book.audio_stream:
+            if book.audio_stream_filename is None:
+                raise BookImportException("Must set audio_stream_filename")
+            newname = self._unique_fname(book.audio_stream_filename)
+            filepath = os.path.join(current_app.env_config.useraudiopath, newname)
+            with open(filepath, mode="wb") as file_copy:
+                while chunk := book.audio_stream.read(8192):
+                    file_copy.write(chunk)
+            book.audio_filename = newname
+
     def delete_book(self, dbbook, session):
         """Commit a book deletion, then best-effort remove its imported images."""
         book_id = dbbook.id
@@ -270,6 +292,7 @@ class Service:
             warning_counts = self._prepare_epub(
                 book, filename, stream, session, staging
             )
+            self._prepare_audio(book)
             repo = Repository(session)
             dbbook = repo.add(book)
             try:
@@ -350,32 +373,6 @@ class Service:
         Returns new book created.
         """
 
-        def _raise_if_file_missing(p, fldname):
-            if not os.path.exists(p):
-                raise BookImportException(f"Missing file {p} given in {fldname}")
-
-        def _raise_if_none(p, fldname):
-            if p is None:
-                raise BookImportException(f"Must set {fldname}")
-
-        if book.audio_source_path:
-            _raise_if_file_missing(book.audio_source_path, "audio_source_path")
-            newname = self._unique_fname(book.audio_source_path)
-            fp = os.path.join(current_app.env_config.useraudiopath, newname)
-            shutil.copy(book.audio_source_path, fp)
-            book.audio_filename = newname
-
-        if book.audio_stream:
-            _raise_if_none(book.audio_stream_filename, "audio_stream_filename")
-            newname = self._unique_fname(book.audio_stream_filename)
-            fp = os.path.join(current_app.env_config.useraudiopath, newname)
-            with open(fp, mode="wb") as fcopy:  # Use "wb" to write in binary mode
-                while chunk := book.audio_stream.read(
-                    8192
-                ):  # Read the stream in chunks (e.g., 8 KB)
-                    fcopy.write(chunk)
-            book.audio_filename = newname
-
         fte = FileTextExtraction()
         with _open_text_source(book) as (filename, stream):
             is_epub = (
@@ -387,6 +384,7 @@ class Service:
             if is_epub:
                 return self._import_epub(book, filename, stream, session)
 
+        self._prepare_audio(book)
         repo = Repository(session)
         dbbook = repo.add(book)
         repo.commit()
