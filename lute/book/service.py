@@ -283,8 +283,7 @@ class Service:
 
         if warning_counts and has_request_context():
             details = ", ".join(
-                f"{count} {reason}"
-                for reason, count in sorted(warning_counts.items())
+                f"{count} {reason}" for reason, count in sorted(warning_counts.items())
             )
             flash(f"EPUB imported with unavailable images: {details}.", "notice")
         return dbbook

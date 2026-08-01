@@ -1,4 +1,5 @@
 """TextImage persistence tests."""
+# pylint: disable=missing-function-docstring
 
 from sqlalchemy import text as sqltext
 

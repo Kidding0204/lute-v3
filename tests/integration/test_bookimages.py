@@ -26,9 +26,7 @@ def make_illustrated_book(app, language, filename="image.png"):
     return book, image
 
 
-def test_serves_owned_image_and_renders_it_in_order(
-    app, app_context, client, english
-):
+def test_serves_owned_image_and_renders_it_in_order(app, app_context, client, english):
     book, image = make_illustrated_book(app, english)
     response = client.get(f"/bookimages/{book.id}/{image.filename}")
     assert response.status_code == 200
@@ -125,9 +123,7 @@ def test_delete_book_cleanup_failure_is_nonfatal(
     assert "Could not remove imported images for deleted book" in caplog.text
 
 
-def test_deleting_page_keeps_shared_file_until_book_deletion(
-    app, app_context, english
-):
+def test_deleting_page_keeps_shared_file_until_book_deletion(app, app_context, english):
     book = make_book("Shared", ["First.", "Second."], english)
     db.session.add(book)
     db.session.flush()

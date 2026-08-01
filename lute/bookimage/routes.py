@@ -14,11 +14,7 @@ bp = Blueprint("bookimages", __name__, url_prefix="/bookimages")
 @bp.route("/<int:bookid>/<string:filename>", methods=["GET"])
 def get_image(bookid, filename):
     """Serve a stored image only when its database ownership matches."""
-    if (
-        "/" in filename
-        or "\\" in filename
-        or filename != os.path.basename(filename)
-    ):
+    if "/" in filename or "\\" in filename or filename != os.path.basename(filename):
         abort(404)
 
     image = (

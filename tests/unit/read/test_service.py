@@ -142,12 +142,6 @@ def test_page_content_groups_and_clamps_images(english, app_context):
     content = Service(db.session).get_page_content(dbbook, 1, False)
 
     assert len(content.paragraphs) == 2
-    assert [image.filename for image in content.images_by_boundary[0]] == [
-        "before.png"
-    ]
-    assert [image.filename for image in content.images_by_boundary[1]] == [
-        "middle.png"
-    ]
-    assert [image.filename for image in content.images_by_boundary[2]] == [
-        "after.png"
-    ]
+    assert [image.filename for image in content.images_by_boundary[0]] == ["before.png"]
+    assert [image.filename for image in content.images_by_boundary[1]] == ["middle.png"]
+    assert [image.filename for image in content.images_by_boundary[2]] == ["after.png"]

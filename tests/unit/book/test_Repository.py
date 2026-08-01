@@ -9,6 +9,8 @@ import pytest
 
 from lute.db import db
 from lute.book.model import Book, Repository
+from lute.book.epub_pagination import ImportedPage, PendingImageAnchor
+from lute.book.image_storage import StagedImage
 from tests.dbasserts import assert_sql_result
 
 
@@ -211,8 +213,7 @@ def test_delete(app_context, new_book, repo):
 
 
 def test_repository_maps_imported_pages_and_images(app_context, english, repo):
-    from lute.book.epub_pagination import ImportedPage, PendingImageAnchor
-    from lute.book.image_storage import StagedImage
+    """Imported page text and image anchors map to ORM rows."""
 
     book = Book()
     book.title = "Illustrated"

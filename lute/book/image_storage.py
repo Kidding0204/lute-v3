@@ -138,7 +138,10 @@ class ImageStaging(AbstractContextManager):
             return result
 
         compressed_size = info.compress_size
-        if compressed_size == 0 or info.file_size / compressed_size > MAX_COMPRESSION_RATIO:
+        if (
+            compressed_size == 0
+            or info.file_size / compressed_size > MAX_COMPRESSION_RATIO
+        ):
             result = self._unavailable(path, "invalid")
             self._results[path] = result
             return result
@@ -149,7 +152,12 @@ class ImageStaging(AbstractContextManager):
                 result = self._unavailable(path, "unsupported")
             else:
                 result = self._validate_and_write(path, data)
-        except (OSError, RuntimeError, zipfile.BadZipFile, zipfile.LargeZipFile) as error:
+        except (
+            OSError,
+            RuntimeError,
+            zipfile.BadZipFile,
+            zipfile.LargeZipFile,
+        ) as error:
             result = self._unavailable(path, "invalid", error)
 
         self._results[path] = result

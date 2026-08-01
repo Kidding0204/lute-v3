@@ -116,15 +116,11 @@ def test_import_epub_persists_text_images_and_files(
     assert image.paragraph_index == 1
     assert image.media_type == "image/png"
     assert os.path.isfile(
-        os.path.join(
-            app.env_config.bookimagespath, str(imported.id), image.filename
-        )
+        os.path.join(app.env_config.bookimagespath, str(imported.id), image.filename)
     )
 
 
-def test_import_epub_summarizes_unavailable_images(
-    tmp_path, app, app_context, spanish
-):
+def test_import_epub_summarizes_unavailable_images(tmp_path, app, app_context, spanish):
     epub_path = write_epub(
         tmp_path / "partial.epub",
         OrderedDict(

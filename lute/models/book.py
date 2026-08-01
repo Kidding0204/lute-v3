@@ -150,7 +150,9 @@ class TextImage(db.Model):
     )
     filename = db.Column("TiFilename", db.String, nullable=True)
     media_type = db.Column("TiMediaType", db.String(50), nullable=True)
-    paragraph_index = db.Column("TiParagraphIndex", db.Integer, nullable=False, default=0)
+    paragraph_index = db.Column(
+        "TiParagraphIndex", db.Integer, nullable=False, default=0
+    )
     sequence = db.Column("TiSequence", db.Integer, nullable=False, default=0)
     alt_text = db.Column("TiAltText", db.Text, nullable=True)
     caption = db.Column("TiCaption", db.Text, nullable=True)
@@ -158,7 +160,7 @@ class TextImage(db.Model):
 
     text = db.relationship("Text", back_populates="images")
 
-    def __init__(
+    def __init__(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         self,
         filename,
         media_type,
