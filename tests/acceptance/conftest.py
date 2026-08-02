@@ -303,7 +303,16 @@ def then_epub_images_are_responsive(luteclient):
     tags = page.locator("#thetext > p, #thetext > figure").evaluate_all(
         "nodes => nodes.map(node => node.tagName)"
     )
-    assert tags == ["P", "FIGURE", "P", "FIGURE", "FIGURE", "P"]
+    assert tags == [
+        "P",
+        "FIGURE",
+        "P",
+        "P",
+        "FIGURE",
+        "FIGURE",
+        "P",
+        "P",
+    ]
 
     images = figures.locator("img")
     expect(images).to_have_count(2)

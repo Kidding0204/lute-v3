@@ -14,9 +14,18 @@ def image(name="image.png"):
 def test_paragraph_pagination_anchors_images(spanish):
     blocks = [TextBlock("Uno dos."), image(), TextBlock("Tres cuatro.")]
     pages = EpubPaginator(spanish, "paragraphs", 50).paginate(blocks)
-    assert [page.text for page in pages] == ["Uno dos.\nTres cuatro."]
+    assert [page.text for page in pages] == ["Uno dos.\n\nTres cuatro."]
     assert pages[0].images[0].paragraph_index == 1
     assert pages[0].images[0].sequence == 0
+
+
+def test_paragraph_pagination_preserves_legacy_epub_spacing(spanish):
+    blocks = [TextBlock("Uno dos."), TextBlock("Tres cuatro."), image()]
+
+    pages = EpubPaginator(spanish, "paragraphs", 50).paginate(blocks)
+
+    assert pages[0].text == "Uno dos.\n\nTres cuatro."
+    assert pages[0].images[0].paragraph_index == 3
 
 
 def test_image_after_flushed_text_stays_on_previous_page(spanish):

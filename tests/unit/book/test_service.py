@@ -111,7 +111,7 @@ def test_import_epub_persists_text_images_and_files(
 
     imported = Service().import_book(book, db.session)
 
-    assert imported.texts[0].text == "Antes.\nDespues."
+    assert imported.texts[0].text == "Antes.\n\nDespues."
     image = imported.texts[0].images[0]
     assert image.paragraph_index == 1
     assert image.media_type == "image/png"
@@ -153,6 +153,13 @@ def test_import_epub_summarizes_unavailable_images(tmp_path, app, app_context, s
 def test_import_epub_commit_failure_rolls_back_database_and_files(
     tmp_path, app, app_context, spanish, monkeypatch
 ):
+    bookimages_path = tmp_path / "bookimages"
+    temp_path = tmp_path / "temp"
+    bookimages_path.mkdir()
+    temp_path.mkdir()
+    monkeypatch.setattr(app.env_config, "bookimagespath", str(bookimages_path))
+    monkeypatch.setattr(app.env_config, "temppath", str(temp_path))
+
     epub_path = write_epub(
         tmp_path / "rollback.epub",
         OrderedDict([("chapter.xhtml", "<p>Texto.</p><img src='image.png'/>")]),
@@ -173,14 +180,9 @@ def test_import_epub_commit_failure_rolls_back_database_and_files(
     assert db.session.query(DBBook).filter_by(title="Rollback").count() == 0
     assert db.session.query(TextImage).count() == 0
     assert not any(
-        path.name.isdigit()
-        for path in Path(app.env_config.bookimagespath).iterdir()
-        if path.is_dir()
+        path.name.isdigit() for path in bookimages_path.iterdir() if path.is_dir()
     )
-    assert not any(
-        path.name.startswith("lute-epub-")
-        for path in Path(app.env_config.temppath).iterdir()
-    )
+    assert not any(path.name.startswith("lute-epub-") for path in temp_path.iterdir())
 
 
 def test_text_only_epub_keeps_existing_text(app_context, spanish):

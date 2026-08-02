@@ -95,7 +95,8 @@ class EpubPaginator:
                         add_anchor(current_images, 0, image)
                     leading_images = []
                 if current_text and starts_new_paragraph:
-                    current_text += "\n"
+                    current_text += "\n\n"
+                    paragraph_count += 1
                 current_text += unit.text
                 current_word_count += unit.word_count
                 if unit.ends_paragraph:
